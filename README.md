@@ -197,6 +197,9 @@ The Airflow metadata database runs separately in PostgreSQL, while the actual ET
 1. <b>Airflow</b>:
     - <p><img src="images/Github_Airflow.png" alt="Github_Airflow" width="800px"></p>
 
+2. <b>PowerBI</b>:
+    - <p><img src="images/pBI_2.png" alt="Github_PowerBI" width="800px"></p>
+
 ## Database Architecture
 
 The project uses three SQL Server schemas:
