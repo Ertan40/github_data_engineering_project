@@ -1,0 +1,86 @@
+--
+---- =========================================
+---- 1. Create database
+---- =========================================
+--
+--IF DB_ID('GitHubAnalyticsDB') IS NULL
+--BEGIN
+--    CREATE DATABASE GitHubAnalyticsDB;
+--END;
+--GO
+--
+--USE GitHubAnalyticsDB;
+--GO
+--
+---- =========================================
+---- 2. Create schemas
+---- =========================================
+--
+--IF SCHEMA_ID('bronze') IS NULL
+--    EXEC('CREATE SCHEMA bronze');
+--
+--IF SCHEMA_ID('silver') IS NULL
+--    EXEC('CREATE SCHEMA silver');
+--
+--IF SCHEMA_ID('gold') IS NULL
+--    EXEC('CREATE SCHEMA gold');
+--GO
+--
+---- =========================================
+---- 3. Bronze: raw API responses
+---- =========================================
+--
+--CREATE TABLE bronze.api_responses (
+--    bronze_id     BIGINT IDENTITY(1,1) PRIMARY KEY,
+--    batch_id      UNIQUEIDENTIFIER NOT NULL,
+--    endpoint      NVARCHAR(500) NOT NULL,
+--    page_number   INT NULL,
+--    http_status   INT NOT NULL,
+--    extracted_at  DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+--    response_json NVARCHAR(MAX) NOT NULL,
+--    CONSTRAINT CK_api_responses_json CHECK (ISJSON(response_json) = 1)
+--);
+--GO
+--
+---- =========================================
+---- 4. Silver: repository master data
+---- =========================================
+--CREATE TABLE silver.repositories (
+--    repository_id     BIGINT PRIMARY KEY,
+--    name              NVARCHAR(255) NOT NULL,
+--    full_name         NVARCHAR(500) NOT NULL,
+--    description       NVARCHAR(2000) NULL,
+--    html_url          NVARCHAR(1000) NULL,
+--    language          NVARCHAR(100) NULL,
+--    stargazers_count  INT NOT NULL DEFAULT 0,
+--    forks_count       INT NOT NULL DEFAULT 0,
+--    open_issues_count INT NOT NULL DEFAULT 0,
+--    size_kb           INT NOT NULL DEFAULT 0,
+--    created_at        DATETIMEOFFSET NULL,
+--    updated_at        DATETIMEOFFSET NULL,
+--    pushed_at         DATETIMEOFFSET NULL,
+--    default_branch    NVARCHAR(255) NULL,
+--    is_fork           BIT NOT NULL DEFAULT 0,
+--    is_archived       BIT NOT NULL DEFAULT 0,
+--    topics_json       NVARCHAR(MAX) NULL,
+--    ingested_at       DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+--    last_synced_at    DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+--    CONSTRAINT UQ_repositories_full_name UNIQUE (full_name),
+--    CONSTRAINT CK_repositories_topics_json CHECK (topics_json IS NULL OR ISJSON(topics_json) = 1)
+--);
+--GO
+---- =========================================
+---- 5. Gold: daily repository snapshots
+---- =========================================
+--CREATE TABLE gold.repository_snapshots (
+--    repository_id     BIGINT NOT NULL,
+--    snapshot_date     DATE NOT NULL,
+--    stargazers_count  INT NOT NULL,
+--    forks_count       INT NOT NULL,
+--    open_issues_count INT NOT NULL,
+--    size_kb           INT NOT NULL,
+--    snapshot_at       DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+--    CONSTRAINT PK_repository_snapshots PRIMARY KEY (repository_id, snapshot_date),
+--    CONSTRAINT FK_snapshots_repositories FOREIGN KEY (repository_id) REFERENCES silver.repositories(repository_id)
+--);
+--GO
